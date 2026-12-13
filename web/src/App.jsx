@@ -41,7 +41,7 @@ function Header() {
           {staff && <NavLink to="/rescue">ช่วยเหลือ</NavLink>}
           {can(profile, 'admin', 'executive', 'facility') && <NavLink to="/registry">ทะเบียน</NavLink>}
           {staff && <NavLink to="/shelters">ศูนย์พักพิง</NavLink>}
-          {can(profile, 'admin', 'executive') && <NavLink to="/admin" className="nav-admin">⚙️ การจัดการระบบ{pending > 0 && <span className="badge">{pending}</span>}</NavLink>}
+          {session && <NavLink to="/admin" className="nav-admin">⚙️ การจัดการระบบ{pending > 0 && <span className="badge">{pending}</span>}</NavLink>}
           {session
             ? <>
                 <span className="who" title={profile?.role ? ROLE_TH[profile.role] : ''}>👤 {profile?.username || profile?.full_name || session.user.email}</span>
@@ -79,8 +79,17 @@ function Guard({ roles = [], children }) {
   const { session, profile, loading } = useAuth()
   if (loading) return <main><p className="muted">กำลังโหลด…</p></main>
   if (!session) return <Navigate to="/login" replace />
-  if (!profile?.approved) return <main><div className="card">บัญชีของคุณรอผู้ดูแลระบบอนุมัติ กรุณาติดต่อ สสอ.นาโยง</div></main>
-  if (roles.length && !roles.includes(profile.role)) return <main><div className="card">บัญชีนี้ไม่มีสิทธิ์เข้าหน้านี้</div></main>
+  const adminPage = roles.includes('admin')
+  if (!profile?.approved || (roles.length && !roles.includes(profile.role))) {
+    return (
+      <main><div className="card prose">
+        <h2>{adminPage ? '⚙️ การจัดการระบบ — เฉพาะผู้ดูแลระบบ' : 'ยังไม่มีสิทธิ์เข้าหน้านี้'}</h2>
+        <p>บัญชีของคุณ{profile?.approved ? `เป็นบทบาท "${ROLE_TH[profile.role]}"` : 'ยังรอการอนุมัติ'} หน้านี้ใช้ได้เฉพาะ{adminPage ? 'ผู้ดูแลระบบและผู้บริหาร' : 'บทบาทที่ได้รับอนุญาต'}</p>
+        <p>ให้ผู้ดูแลระบบ (สสอ.นาโยง) อนุมัติและกำหนดบทบาทในเมนู การจัดการระบบ &gt; อนุมัติ / ผู้ใช้</p>
+        {adminPage && <p className="small muted">ตั้งค่าครั้งแรก (ยังไม่มีผู้ดูแลระบบเลย): เจ้าของโปรเจกต์รันคำสั่ง SQL ตั้งแอดมินคนแรกใน Supabase SQL Editor ตามคู่มือ README</p>}
+      </div></main>
+    )
+  }
   return children
 }
 

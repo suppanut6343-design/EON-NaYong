@@ -21,7 +21,7 @@ export default function Shelters() {
     <main>
       <h1>ศูนย์พักพิง</h1>
       {!edit && <p className="small muted">บัญชีของคุณดูได้อย่างเดียว ผู้ดูแลศูนย์/ผู้บริหารเป็นผู้อัปเดต</p>}
-      {sh.length === 0 && <div className="card muted">ยังไม่มีศูนย์พักพิง ผู้ดูแลระบบเพิ่มได้ที่เมนู "ตั้งค่า"</div>}
+      {sh.length === 0 && <div className="card muted">ยังไม่มีศูนย์พักพิง ผู้ดูแลระบบเพิ่มได้ที่เมนู "การจัดการระบบ"</div>}
       <div className="grid g3">
         {sh.map((s) => <ShelterCard key={`${s.id}-${s.updated_at}`} s={s} tName={data.tName} edit={edit} />)}
       </div>

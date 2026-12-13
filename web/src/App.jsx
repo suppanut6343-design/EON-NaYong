@@ -1,19 +1,25 @@
 import { HashRouter, NavLink, Navigate, Route, Routes, Link } from 'react-router-dom'
 import { AuthProvider, useAuth, can } from './lib/auth'
-import { supabase, fmtTime } from './lib/supabase'
+import { supabase, fmtTime, ROLE_TH } from './lib/supabase'
 import { useLive } from './lib/useLive'
 import Summary from './pages/Summary'
 import MapPage from './pages/MapPage'
 import Trends from './pages/Trends'
-import Login from './pages/Login'
+import Login, { Register, Forgot, ResetPassword, Terms, Privacy } from './pages/Login'
 import Registry from './pages/Registry'
 import Rescue from './pages/Rescue'
 import Shelters from './pages/Shelters'
-import Settings from './pages/Settings'
+import Admin from './pages/Admin'
 
 function Header() {
   const { session, profile } = useAuth()
   const staff = can(profile)
+  const isAdmin = can(profile, 'admin')
+  const { data: pending } = useLive(async () => {
+    if (!isAdmin) return 0
+    const { count } = await supabase.from('profiles').select('user_id', { count: 'exact', head: true }).eq('approved', false)
+    return count || 0
+  }, ['profiles'], [isAdmin])
   return (
     <header className="top">
       <div className="top-in">
@@ -35,9 +41,12 @@ function Header() {
           {staff && <NavLink to="/rescue">ช่วยเหลือ</NavLink>}
           {can(profile, 'admin', 'executive', 'facility') && <NavLink to="/registry">ทะเบียน</NavLink>}
           {staff && <NavLink to="/shelters">ศูนย์พักพิง</NavLink>}
-          {can(profile, 'admin', 'executive') && <NavLink to="/settings">ตั้งค่า</NavLink>}
+          {can(profile, 'admin', 'executive') && <NavLink to="/admin" className="nav-admin">⚙️ การจัดการระบบ{pending > 0 && <span className="badge">{pending}</span>}</NavLink>}
           {session
-            ? <a href="#" onClick={(e) => { e.preventDefault(); supabase.auth.signOut() }}>ออกจากระบบ</a>
+            ? <>
+                <span className="who" title={profile?.role ? ROLE_TH[profile.role] : ''}>👤 {profile?.username || profile?.full_name || session.user.email}</span>
+                <a href="#" onClick={(e) => { e.preventDefault(); supabase.auth.signOut() }}>ออกจากระบบ</a>
+              </>
             : <NavLink to="/login">เข้าสู่ระบบเจ้าหน้าที่</NavLink>}
         </nav>
       </div>
@@ -86,10 +95,16 @@ export default function App() {
           <Route path="/map" element={<MapPage />} />
           <Route path="/trends" element={<Trends />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/forgot" element={<Forgot />} />
+          <Route path="/reset" element={<ResetPassword />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/privacy" element={<Privacy />} />
           <Route path="/rescue" element={<Guard><Rescue /></Guard>} />
           <Route path="/registry" element={<Guard roles={['admin', 'executive', 'facility']}><Registry /></Guard>} />
           <Route path="/shelters" element={<Guard><Shelters /></Guard>} />
-          <Route path="/settings" element={<Guard roles={['admin', 'executive']}><Settings /></Guard>} />
+          <Route path="/admin" element={<Guard roles={['admin', 'executive']}><Admin /></Guard>} />
+          <Route path="/settings" element={<Navigate to="/admin" replace />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
         <div className="foot">EOC อำเภอนาโยง · โรงพยาบาลนาโยง / สำนักงานสาธารณสุขอำเภอนาโยง · หน้าสาธารณะแสดงเฉพาะตัวเลขรวม ไม่แสดงข้อมูลรายบุคคล</div>

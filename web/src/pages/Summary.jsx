@@ -151,7 +151,7 @@ export default function Summary() {
         </div>
         <div className="card scroll">
           <h2>ศูนย์พักพิง</h2>
-          {sh.length === 0 ? <p className="muted small">ยังไม่ได้บันทึกศูนย์พักพิง (เพิ่มได้ที่เมนู "ตั้งค่า")</p> : (
+          {sh.length === 0 ? <p className="muted small">ยังไม่ได้บันทึกศูนย์พักพิง (เพิ่มได้ที่เมนู "การจัดการระบบ")</p> : (
             <table>
               <thead><tr><th>ศูนย์</th><th>สถานะ</th><th className="n">ผู้พัก / ความจุ</th></tr></thead>
               <tbody>{sh.map((s) => {

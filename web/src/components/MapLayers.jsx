@@ -8,7 +8,11 @@ export function useMapLayer(name) {  // cached per page load; reload page after 
   const [data, setData] = useState(layerCache[name] || null)
   useEffect(() => {
     if (layerCache[name]) return
-    supabase.rpc('get_map_layer', { p_layer: name }).then(({ data: d }) => { if (d) { layerCache[name] = d; setData(d) } })
+    // database layer (loaded from OpenStreetMap by an admin) first, then the static file shipped with the site
+    supabase.rpc('get_map_layer', { p_layer: name }).then(async ({ data: d }) => {
+      if (!d?.features?.length) d = await fetch(`./layers/${name}.geojson`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      if (d) { layerCache[name] = d; setData(d) }
+    })
   }, [name])
   return data
 }
@@ -125,7 +129,7 @@ export function BoundaryLayer({ amphoe = true, tambon = true }) {
       {tambon && t && <GeoJSON key={`t${t.features.length}`} data={t} interactive={false} style={{ color: '#475569', weight: 1, dashArray: '4 4', opacity: 0.7 }} />}
       {amphoe && a && <GeoJSON key={`a${a.features.length}`} data={a} interactive={false}
         style={(f) => {
-          const ny = /นาโยง|Na Yong/i.test(f.properties.name || '')
+          const ny = /นาโยง|Na Yong/i.test(f.properties.name || '')  // Na Yong district in red
           const i = Math.abs([...(f.properties.id || '')].reduce((h, c) => h * 31 + c.charCodeAt(0), 7)) % AMPHOE_COLORS.length
           return { color: ny ? '#dc2626' : AMPHOE_COLORS[i], weight: ny ? 4 : 2.4, opacity: 0.85 }
         }} />}

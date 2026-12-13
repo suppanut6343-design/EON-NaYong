@@ -84,7 +84,7 @@ export default function MapPage() {
   return (
     <div className="mapwrap">
       <MapContainer center={CENTER} zoom={11} className="bigmap" zoomControl preferCanvas>
-        <TileLayer key={base} url={BASES[base][1]} attribution={BASES[base][2]} />
+        <TileLayer key={base} url={BASES[base][1]} attribution={`${BASES[base][2]} · ขอบเขตการปกครอง © กรมการปกครอง/OpenGISData-Thailand (CC BY 4.0) · ลำน้ำ © OpenStreetMap`} />
         <BoundaryLayer amphoe={on.amphoe} tambon={on.tambon} />
         {on.rivers && <WaterLayer arrows={on.arrows} />}
         {on.air && <AirLayer />}

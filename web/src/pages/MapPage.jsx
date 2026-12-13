@@ -69,12 +69,17 @@ export default function MapPage() {
               <TileLayer attribution="Esri World Imagery" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" />
             </LayersControl.BaseLayer>
 
-            <LayersControl.Overlay checked name="พื้นที่น้ำท่วมจริง (GISTDA)">
+            <LayersControl.Overlay checked name="น้ำท่วมจากดาวเทียม GISTDA (7 วัน)">
+              <TileLayer url={`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/gistda-tiles/7days/{z}/{x}/{y}`}
+                minZoom={5} opacity={0.85} attribution="น้ำท่วม: GISTDA" />
+            </LayersControl.Overlay>
+
+            <LayersControl.Overlay checked name="บ้านในพื้นที่น้ำท่วม">
               <LayerGroup>
                 {data?.flood?.features?.length > 0 && (
                   <GeoJSON key={JSON.stringify(data.flood).length} data={data.flood}
-                    style={{ color: '#1d4ed8', weight: 1, fillColor: '#3b82f6', fillOpacity: 0.45 }}
-                    onEachFeature={(f, l) => l.bindPopup(`พื้นที่น้ำท่วม (GISTDA)<br/>${fmtTime(f.properties.observed_at)}`)} />
+                    style={{ color: '#b91c1c', weight: 2, fillColor: '#dc2626', fillOpacity: 0.5 }}
+                    onEachFeature={(f, l) => l.bindPopup(`บ้านกลุ่มเปราะบางอยู่ในพื้นที่น้ำท่วม (GISTDA)<br/>${fmtTime(f.properties.observed_at)}`)} />
                 )}
               </LayerGroup>
             </LayersControl.Overlay>
@@ -154,7 +159,7 @@ export default function MapPage() {
         </MapContainer>
       </div>
       <div className="legend">
-        <span><i style={{ background: '#3b82f6', borderRadius: 2 }} />พื้นที่น้ำท่วมจริง (GISTDA)</span>
+        <span><i style={{ background: '#3b82f6', borderRadius: 2 }} />น้ำท่วมจากดาวเทียม GISTDA 7 วัน</span>
         <span><i style={{ background: '#1d8fd1' }} />สถานีปกติ</span>
         <span><i style={{ background: '#eab308' }} />เฝ้าระวัง / โซนเหลือง 5 กม.</span>
         <span><i style={{ background: '#dc2626' }} />วิกฤต / โซนแดง 1 กม.</span>

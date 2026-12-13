@@ -217,15 +217,14 @@ function Ingest({ ing }) {
             <td className="small">{fmtTime(ing.thaiwater_ok)}{tw && !tw.ok && <><br /><span className="z-red">{tw.message}</span></>}</td>
           </tr>
           <tr>
-            <td>GISTDA น้ำท่วมจากดาวเทียม<br /><span className="small muted">ดึงทุก 3 ชั่วโมง</span></td>
+            <td>GISTDA น้ำท่วมจากดาวเทียม<br /><span className="small muted">ตรวจบ้านทุกหลังทุก 3 ชั่วโมง (ข้อมูล 7 วัน)</span></td>
             <td>{gi ? (gi.ok ? <span className="tag st-helped">ปกติ</span> : <span className="tag st-pending">รอตั้งค่า</span>) : <span className="muted small">ยังไม่เคยดึง</span>}</td>
             <td className="small">{gi ? fmtTime(gi.ran_at) : '–'}{gi?.message && <><br /><span className="muted">{gi.message}</span></>}</td>
           </tr>
         </tbody>
       </table>
       <div className="row" style={{ marginTop: 8 }}>
-        <span className="tag">พื้นที่น้ำท่วม (7 วัน) {fmt(ing.flood_areas)} แปลง</span>
-        <span className={`tag ${ing.people_in_flood ? 'st-unable' : ''}`}>กลุ่มเปราะบางในพื้นที่น้ำท่วมจริง {fmt(ing.people_in_flood)} คน</span>
+                <span className={`tag ${ing.people_in_flood ? 'st-unable' : ''}`}>กลุ่มเปราะบางในพื้นที่น้ำท่วมจริง {fmt(ing.people_in_flood)} คน</span>
       </div>
       <p className="small muted">ที่มา: <a href="https://www.thaiwater.net/" target="_blank" rel="noreferrer">คลังข้อมูลน้ำแห่งชาติ (ThaiWater)</a> · <a href="https://www.gistda.or.th/" target="_blank" rel="noreferrer">GISTDA</a></p>
     </div>

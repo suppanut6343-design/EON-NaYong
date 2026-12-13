@@ -184,3 +184,4 @@ tr.newrow td { background: #f8fafc; }
   .map-top { right: 10px; top: 10px; }
   .radar-ctl { bottom: calc(46% + 20px); }
 }
+.panel-in > * { flex-shrink: 0; }

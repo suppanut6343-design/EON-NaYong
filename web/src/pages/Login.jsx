@@ -125,13 +125,13 @@ export function Register() {
       <form onSubmit={submit} className="grid">
         <div className="center" style={{ fontSize: 44 }}>👤➕</div>
         <div className="center"><div className="auth-title">สมัครสมาชิกใหม่</div><div className="muted">ระบบ EOC อำเภอนาโยง</div></div>
-        <label className="f">ชื่อ-นามสกุล<span className="iconfield"><span>🪪</span><input required placeholder="เช่น นายสมชาย ใจดี" value={f.full_name} onChange={set('full_name')} /></span></label>
+        <label className="f">ชื่อ-นามสกุล<span className="iconfield"><span>📝</span><input required placeholder="เช่น นายสมชาย ใจดี" value={f.full_name} onChange={set('full_name')} /></span></label>
         <div className="two">
           <label className="f">เบอร์โทรศัพท์<span className="iconfield"><span>📞</span><input required inputMode="tel" placeholder="08x-xxxxxxx" value={f.phone} onChange={set('phone')} /></span></label>
           <label className="f">อีเมล<span className="iconfield"><span>✉️</span><input required type="email" placeholder="email@example.com" value={f.email} onChange={set('email')} /></span></label>
         </div>
         <label className="f">ระดับสิทธิ์ที่ขอ (Role)
-          <span className="iconfield"><span>🧑‍💼</span>
+          <span className="iconfield"><span>👔</span>
             <select value={f.requested_role} onChange={set('requested_role')}>{REQUESTABLE.map((r) => <option key={r} value={r}>{ROLE_HINT[r]}</option>)}</select>
           </span>
         </label>

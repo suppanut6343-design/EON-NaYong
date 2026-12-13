@@ -1,9 +1,9 @@
 // Pulls the latest water level and 24-hour rainfall from ThaiWater (คลังข้อมูลน้ำแห่งชาติ)
-// and stores every station in or near Na Yong district. Runs every 15 minutes via pg_cron.
+// and stores only stations located in Na Yong district (อ.นาโยง). Runs every 15 minutes via pg_cron.
 const TW = 'https://api-v3.thaiwater.net/api/v1/thaiwater30/public'
 const PROVINCE = '92' // ตรัง
 const CENTER = { lat: 7.56, lng: 99.71 } // approximate centre of อ.นาโยง
-const RADIUS_KM = Number(Deno.env.get('NAYONG_RADIUS_KM') ?? 15)
+const RADIUS_KM = Number(Deno.env.get('NAYONG_RADIUS_KM') ?? 0)
 
 const SB_URL = Deno.env.get('SUPABASE_URL')!
 const SB_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -29,7 +29,8 @@ function keep(rec: any) {
   const lat = Number(s.tele_station_lat), lng = Number(s.tele_station_long)
   const inNaYong = /นาโยง|Na Yong/i.test(`${th(g.amphoe_name)} ${g.amphoe_name?.en ?? ''}`)
   const inTrang = String(g.province_code ?? '') === PROVINCE || /ตรัง|Trang/i.test(`${th(g.province_name)} ${g.province_name?.en ?? ''}`)
-  return inNaYong || (inTrang && isFinite(lat) && isFinite(lng) && km(lat, lng) <= RADIUS_KM)
+  // Na Yong only (set NAYONG_RADIUS_KM > 0 to also include nearby Trang stations)
+  return inNaYong || (RADIUS_KM > 0 && inTrang && isFinite(lat) && isFinite(lng) && km(lat, lng) <= RADIUS_KM)
 }
 
 async function rpc(fn: string, body: unknown) {

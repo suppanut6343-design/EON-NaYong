@@ -185,3 +185,11 @@ tr.newrow td { background: #f8fafc; }
   .radar-ctl { bottom: calc(46% + 20px); }
 }
 .panel-in > * { flex-shrink: 0; }
+.flow-arrow { background: none; border: 0; pointer-events: none; }
+.flow-arrow svg { display: block; filter: drop-shadow(0 0 1px #fff); }
+.river-name, .tambon-name { background: none; border: 0; pointer-events: none; }
+.river-name span { white-space: nowrap; font-style: italic; font-weight: 600; color: #0d47a1; font-size: 13px; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; transform: translate(-50%, -50%); display: inline-block; }
+.river-name span.stream { font-size: 11px; font-weight: 500; color: #1565c0; }
+.tambon-name span { white-space: nowrap; font-size: 11.5px; color: #334155; font-weight: 600; letter-spacing: .3px; text-shadow: 0 0 3px #fff, 0 0 3px #fff; transform: translate(-50%, -50%); display: inline-block; }
+.leaflet-tooltip.pm-tip { background: none; border: 0; box-shadow: none; font-weight: 700; font-size: 12px; color: #0f172a; text-shadow: 0 0 3px #fff; }
+.leaflet-tooltip.pm-tip::before { display: none; }

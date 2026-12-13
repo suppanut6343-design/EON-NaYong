@@ -5,6 +5,7 @@ import { supabase, fmt, fmtTime, STATUS_TH } from '../lib/supabase'
 import { useLive } from '../lib/useLive'
 import { useAuth, can } from '../lib/auth'
 import { pin, dot, STATUS_COLOR, FACILITY_STYLE, facilityKey, rainColor } from '../lib/icons'
+import { WaterLayer, BoundaryLayer, AirLayer } from '../components/MapLayers'
 
 const CENTER = [7.56, 99.71]
 const ALERT = ['เฝ้าระวัง', 'วิกฤต']
@@ -19,6 +20,7 @@ const BASES = {
 const DEFAULT_ON = {
   red: true, yellow: true, 'สสจ.': false, 'สสอ.': true, 'รพ.': true, 'รพ.สต.': true, 'เอกชน': false, 'อื่น ๆ': false,
   people: true, gistda: true, peopleFlood: true, radar: true, water: true, rain: true, shelters: true,
+  rivers: true, arrows: true, amphoe: true, tambon: true, air: false,
 }
 
 function loadPrefs() {
@@ -36,7 +38,7 @@ export default function MapPage() {
   const { profile } = useAuth()
   const staff = can(profile)
   const [on, setOn] = useState(loadPrefs)
-  const [base, setBase] = useState('road')
+  const [base, setBase] = useState('terrain')
   const [mode, setMode] = useState('all')           // 'risk' | 'all'
   const [shelterMode, setShelterMode] = useState('all') // 'near' | 'all'
   const [panel, setPanel] = useState(true)
@@ -81,8 +83,11 @@ export default function MapPage() {
 
   return (
     <div className="mapwrap">
-      <MapContainer center={CENTER} zoom={12} className="bigmap" zoomControl>
+      <MapContainer center={CENTER} zoom={11} className="bigmap" zoomControl preferCanvas>
         <TileLayer key={base} url={BASES[base][1]} attribution={BASES[base][2]} />
+        <BoundaryLayer amphoe={on.amphoe} tambon={on.tambon} />
+        {on.rivers && <WaterLayer arrows={on.arrows} />}
+        {on.air && <AirLayer />}
         {on.radar && <Radar />}
         {on.gistda && <TileLayer url={`${SB}/functions/v1/gistda-tiles/7days/{z}/{x}/{y}`} minZoom={5} opacity={0.85} zIndex={5} attribution="น้ำท่วม © GISTDA" />}
 
@@ -190,9 +195,15 @@ export default function MapPage() {
           <label className="lyr"><input type="checkbox" checked={on.gistda} onChange={() => toggle('gistda')} />🛰️ น้ำท่วมจากดาวเทียม 7 วัน (GISTDA)</label>
           <label className="lyr"><input type="checkbox" checked={on.peopleFlood} onChange={() => toggle('peopleFlood')} />🚨 กลุ่มเปราะบางในพื้นที่น้ำท่วม <span className="muted small">({floodPolys.length})</span></label>
           <label className="lyr"><input type="checkbox" checked={on.radar} onChange={() => toggle('radar')} />📡 เรดาร์ฝน (เคลื่อนไหว)</label>
+          <div className="grp">ลำน้ำ / เขตการปกครอง</div>
+          <label className="lyr"><input type="checkbox" checked={on.rivers} onChange={() => toggle('rivers')} />〰️ ลำน้ำ (แม่น้ำ คลอง ลำห้วย)</label>
+          <label className="lyr"><input type="checkbox" checked={on.arrows} onChange={() => toggle('arrows')} />➤ ทิศทางน้ำไหล (ต้นน้ำ → ปลายน้ำ)</label>
+          <label className="lyr"><input type="checkbox" checked={on.amphoe} onChange={() => toggle('amphoe')} /><span style={{ color: '#dc2626', fontWeight: 600 }}>▭ เขตอำเภอ</span></label>
+          <label className="lyr"><input type="checkbox" checked={on.tambon} onChange={() => toggle('tambon')} />┄ เขตตำบล</label>
           <div className="grp">สถานีตรวจวัด (ThaiWater)</div>
           <label className="lyr"><input type="checkbox" checked={on.water} onChange={() => toggle('water')} />🌊 ระดับน้ำ <span className="muted small">({stations.filter((s) => s.kind === 'water').length})</span></label>
           <label className="lyr"><input type="checkbox" checked={on.rain} onChange={() => toggle('rain')} />🌧️ สถานีวัดฝน <span className="muted small">({stations.filter((s) => s.kind === 'rain').length})</span></label>
+          <label className="lyr"><input type="checkbox" checked={on.air} onChange={() => toggle('air')} />🌫️ คุณภาพอากาศ (PM2.5)</label>
           <div className="legend-mini">
             <span><i style={{ background: '#0284c7' }} />ปกติ</span><span><i style={{ background: '#eab308' }} />เฝ้าระวัง</span>
             <span><i style={{ background: '#dc2626' }} />วิกฤต</span><span><i style={{ background: '#94a3b8' }} />ข้อมูลเก่า</span>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase, ROLE_TH, fmt, fmtTime } from '../lib/supabase'
 import { useAuth, can } from '../lib/auth'
 import { useLive } from '../lib/useLive'
+import { loadOsmLayers } from '../lib/osm'
 
 const FACILITY_TYPES = ['สสจ.', 'สสอ.', 'รพ.', 'รพ.สต.', 'ศสช.', 'เอกชน', 'อปท.', 'อื่น ๆ']
 
@@ -18,6 +19,7 @@ export default function Admin() {
     ['groups', '♿ ประเภทกลุ่มเปราะบาง', admin],
     ['tambons', '📍 ตำบล', admin],
     ['ingest', '🛰️ การดึงข้อมูลอัตโนมัติ', true],
+    ['maplayers', '〰️ ลำน้ำ / เขตการปกครอง', admin],
     ['audit', '📝 บันทึกการแก้ไข', admin],
   ].filter((s) => s[2])
   const [tab, setTab] = useState('overview')
@@ -61,6 +63,7 @@ export default function Admin() {
         {tab === 'tambons' && <Block title="ตำบลในอำเภอนาโยง"><Crud table="tambons" pk="code" order="code" cols={[['code', 'รหัสตำบล', 'text', true], ['name', 'ชื่อตำบล', 'text']]} /></Block>}
         {tab === 'ingest' && <Ingest />}
         {tab === 'audit' && <Audit />}
+        {tab === 'maplayers' && <MapLayersAdmin />}
       </section>
     </main>
   )
@@ -313,5 +316,36 @@ function ManualReading() {
       </div>
       {msg?.ok && <div className="okmsg" style={{ marginTop: 8 }}>{msg.ok}</div>}{msg?.err && <div className="err" style={{ marginTop: 8 }}>{msg.err}</div>}
     </div>
+  )
+}
+
+function MapLayersAdmin() {
+  const [counts, setCounts] = useState({})
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+  const load = () => supabase.rpc('map_layer_counts').then(({ data }) => setCounts(data || {}))
+  useEffect(() => { load() }, [])
+  async function run() {
+    setBusy(true); setMsg({ ok: 'เริ่ม…' })
+    try {
+      const r = await loadOsmLayers((t) => setMsg({ ok: t }))
+      setMsg({ ok: `บันทึกแล้ว: ลำน้ำ ${fmt(r.waterway)} เส้น · เขตอำเภอ ${fmt(r.amphoe)} · เขตตำบล ${fmt(r.tambon)}` })
+      load()
+    } catch (e) { setMsg({ err: e.message }) }
+    setBusy(false)
+  }
+  const row = (k, l) => <tr><td>{l}</td><td className="n">{fmt(counts[k]?.n)}</td><td className="small">{fmtTime(counts[k]?.updated_at)}</td></tr>
+  return (
+    <Block title="ลำน้ำ / เขตการปกครอง" note="ลำน้ำ (แม่น้ำ คลอง ลำห้วย) พร้อมทิศทางน้ำไหล และเขตอำเภอ/ตำบล จาก OpenStreetMap ครอบคลุม อ.นาโยง และลุ่มน้ำตรังรอบ ๆ · ข้อมูลเปลี่ยนน้อย โหลดใหม่ปีละไม่กี่ครั้งพอ">
+      <div className="card" style={{ maxWidth: 640 }}>
+        <table><thead><tr><th>ชั้นข้อมูล</th><th className="n">จำนวน</th><th>โหลดล่าสุด</th></tr></thead>
+          <tbody>{row('waterway', 'ลำน้ำ')}{row('amphoe', 'เขตอำเภอ')}{row('tambon', 'เขตตำบล')}</tbody></table>
+        <div className="row" style={{ marginTop: 12 }}>
+          <button className="btn primary" disabled={busy} onClick={run}>{busy ? 'กำลังโหลด…' : '⬇️ โหลด/อัปเดตจาก OpenStreetMap'}</button>
+        </div>
+        <p className="small muted">การโหลดทำผ่านเบราว์เซอร์ของคุณ (เซิร์ฟเวอร์คลาวด์ถูก OpenStreetMap จำกัดการเข้าถึง) ใช้เวลา 10–60 วินาที · ข้อมูล © OpenStreetMap contributors (ODbL)</p>
+        {msg?.ok && <div className="okmsg small">{msg.ok}</div>}{msg?.err && <div className="err small">{msg.err}</div>}
+      </div>
+    </Block>
   )
 }

@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase, fmtTime } from '../lib/supabase'
 import { useLive } from '../lib/useLive'
 
 const RANGES = [['24 ชม.', 1], ['3 วัน', 3], ['7 วัน', 7], ['30 วัน', 30]]
 
 export default function Trends() {
+  const [params] = useSearchParams()
   const [stations, setStations] = useState([])
-  const [sid, setSid] = useState('')
+  const [sid, setSid] = useState(params.get('s') || '')
   const [days, setDays] = useState(7)
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase, fmt, fmtTime, STATUS_TH } from '../lib/supabase'
 import { useLive } from '../lib/useLive'
 import { useAir, pmBand } from '../components/MapLayers'
@@ -117,23 +118,7 @@ export default function Summary() {
       </section>
 
       <section className="grid g2" style={{ marginTop: 14 }}>
-        <div className="card scroll">
-          <h2>สถานการณ์น้ำและฝน</h2>
-          <table>
-            <thead><tr><th>สถานี</th><th className="n">ค่าล่าสุด</th><th>% ความจุลำน้ำ</th><th>สถานะ</th><th>เวลา</th></tr></thead>
-            <tbody>
-              {[...d.stations].filter((s) => s.observed_at).sort((a, b) => (b.amphoe === 'นาโยง') - (a.amphoe === 'นาโยง') || a.kind.localeCompare(b.kind) || (b.rain_24h ?? 0) - (a.rain_24h ?? 0)).map((s) => (
-                <tr key={s.id}>
-                  <td>{s.kind === 'water' ? '🌊' : '🌧️'} {s.name}<br /><span className="small muted">อ.{s.amphoe || '–'}</span></td>
-                  <td className="n">{s.kind === 'water' ? (s.water_level != null ? `${s.water_level} ม.` : '–') : (s.rain_24h != null ? `${s.rain_24h} มม.` : '–')}</td>
-                  <td>{s.pct_bank != null ? <div className="bar" title={`${s.pct_bank}% (เฝ้าระวัง ${s.watch_pct}%, วิกฤต ${s.critical_pct}%)`}><span style={{ width: `${Math.min(100, Math.max(0, s.pct_bank))}%`, background: s.pct_bank >= s.critical_pct ? 'var(--red)' : s.pct_bank >= s.watch_pct ? 'var(--yellow)' : 'var(--sky)' }} /></div> : <span className="muted small">–</span>}</td>
-                  <td><span className={`pill lv-${['ไม่มีข้อมูล', 'ข้อมูลเก่า'].includes(s.status) ? 'ปกติ' : s.status}`}>{s.status}</span></td>
-                  <td className="small muted">{fmtTime(s.observed_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Stations stations={d.stations} />
         <div className="grid">
           <Forecast />
           <Air />
@@ -256,6 +241,99 @@ function Air() {
       )}
       {st && <p className="small">สถานีตรวจวัดใกล้สุด: {st.name} ({st.km} กม.) PM2.5 {st.pm25 ?? '–'}</p>}
       <p className="small muted">ที่มา: Open-Meteo (CAMS){a?.stations?.length ? ', Air4Thai' : ''} · {fmtTime(m?.time)} · ดูบนแผนที่ได้ที่ชั้น "คุณภาพอากาศ"</p>
+    </div>
+  )
+}
+
+// ---------- station boards (same layout as the Trang EOC dashboard) ----------
+const WATER_BANDS = [
+  ['ล้นตลิ่ง', '#dc2626', 'ระดับน้ำถึง/เกินตลิ่ง — น้ำเริ่มท่วมพื้นที่ริมน้ำ'],
+  ['มาก', '#2563eb', 'น้ำมาก ใกล้ตลิ่ง (เกิน 70% ของความจุลำน้ำ) — เฝ้าระวัง'],
+  ['ปกติ', '#15803d', '30–70% ของความจุลำน้ำ'],
+  ['น้อย', '#eab308', '10–30% ของความจุลำน้ำ'],
+  ['น้อยวิกฤต', '#f97316', 'ต่ำกว่า 10% ของความจุลำน้ำ — เสี่ยงขาดแคลนน้ำ'],
+]
+function waterBand(s) {
+  const lv = s.situation_level
+  const p = s.pct_bank
+  const i = lv ? { 5: 0, 4: 1, 3: 2, 2: 3, 1: 4 }[lv]
+    : p == null ? null : p > 100 ? 0 : p > 70 ? 1 : p > 30 ? 2 : p > 10 ? 3 : 4
+  return i == null ? null : WATER_BANDS[i]
+}
+// rain colours by Thai Meteorological Department 24-hour bands
+function rainStyle(mm) {
+  if (mm == null) return ['#f1f5f9', '#64748b']
+  if (mm > 90) return ['#dc2626', '#fff']
+  if (mm > 35) return ['#fcd34d', '#78350f']
+  if (mm > 10) return ['#93c5fd', '#1e3a8a']
+  if (mm > 0) return ['#bfdbfe', '#1e3a8a']
+  return ['#f1f5f9', '#334155']
+}
+function when(t) {
+  if (!t) return '–'
+  const d = new Date(t), now = new Date()
+  const hm = d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+  return d.toDateString() === now.toDateString() ? hm : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${hm}`
+}
+function groupByAmphoe(list) {
+  const g = {}
+  list.forEach((s) => { (g[s.amphoe || 'อื่น ๆ'] ||= []).push(s) })
+  return Object.entries(g)
+}
+
+function Stations({ stations }) {
+  const rain = stations.filter((s) => s.kind === 'rain').sort((a, b) => a.stale - b.stale || (b.rain_24h ?? -1) - (a.rain_24h ?? -1))
+  const water = stations.filter((s) => s.kind === 'water').sort((a, b) => a.stale - b.stale || (b.pct_bank ?? 0) - (a.pct_bank ?? 0))
+  const trend = (s) => <Link className="trend-btn" to={`/trends?s=${encodeURIComponent(s.id)}`} title="ดูกราฟย้อนหลัง">📈</Link>
+  return (
+    <div className="grid">
+      <div className="card">
+        <div className="row"><h2 style={{ margin: 0 }}>🌧️ ปริมาณฝนสะสม 24 ชม. (มม.)</h2><span className="spacer" /><span className="small muted">ThaiWater</span></div>
+        {groupByAmphoe(rain).map(([amp, list]) => (
+          <div className="st-group" key={amp}>
+            <div className="st-head"><b>อ.{amp}</b><span className="muted">{list.length} สถานี</span></div>
+            {list.map((s) => {
+              const [bg, fg] = rainStyle(s.rain_24h == null ? null : Number(s.rain_24h))
+              return (
+                <div className={`st-row ${s.stale ? 'stale' : ''}`} key={s.id}>
+                  <span className="st-name">{s.name}</span>
+                  <span className="st-time">{when(s.observed_at)}</span>
+                  <span className="st-val" style={{ background: bg, color: fg }}>{s.rain_24h != null ? Number(s.rain_24h).toFixed(1) : '–'}</span>
+                  <span className="st-gap" />
+                  {trend(s)}
+                </div>
+              )
+            })}
+          </div>
+        ))}
+        <p className="small muted">สี: ฟ้าอ่อน ฝนเล็กน้อย (≤10) · ฟ้า ปานกลาง (10–35) · เหลือง หนัก (35–90) · แดง หนักมาก (&gt;90) · แถวสีจาง = ไม่อัปเดตเกิน 6 ชม.</p>
+      </div>
+      <div className="card">
+        <div className="row"><h2 style={{ margin: 0 }}>🌊 ระดับน้ำ (ม.รทก.)</h2><span className="spacer" /><span className="small muted">ThaiWater</span></div>
+        <div className="band-legend">
+          {WATER_BANDS.map(([l, c, d]) => <span key={l}><b style={{ background: c }}>{l}</b> {d}</span>)}
+          <span className="small muted">ตัวเลข = ระดับน้ำ (ม.รทก.) · (วงเล็บ) = ห่างตลิ่งกี่เมตร, มี + = เกินตลิ่ง · แถวสีจาง = ข้อมูลไม่อัปเดตเกิน 6 ชม.</span>
+        </div>
+        {water.length === 0 && <p className="muted small">ไม่มีสถานีวัดระดับน้ำ</p>}
+        {groupByAmphoe(water).map(([amp, list]) => (
+          <div className="st-group" key={amp}>
+            <div className="st-head"><b>อ.{amp}</b><span className="muted">{list.length} สถานี</span></div>
+            {list.map((s) => {
+              const band = waterBand(s)
+              const gap = s.below_bank
+              return (
+                <div className={`st-row ${s.stale ? 'stale' : ''}`} key={s.id}>
+                  <span className="st-name">{s.name}</span>
+                  <span className="st-time">{when(s.observed_at)}</span>
+                  <span className="st-val" style={{ background: band?.[1] || '#f1f5f9', color: band ? '#fff' : '#334155' }} title={band?.[0]}>{s.water_level != null ? Number(s.water_level).toFixed(2) : '–'}</span>
+                  <span className="st-gap">{gap != null ? (gap < 0 ? `(+${Math.abs(gap).toFixed(2)})` : `(${Number(gap).toFixed(2)})`) : ''}</span>
+                  {trend(s)}
+                </div>
+              )
+            })}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

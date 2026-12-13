@@ -1,0 +1,8 @@
+{
+  "name": "eon-nayong",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix web ci && npm --prefix web run build",
+    "deploy": "npx wrangler deploy"
+  }
+}

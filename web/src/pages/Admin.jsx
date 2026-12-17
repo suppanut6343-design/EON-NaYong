@@ -3,6 +3,7 @@ import { supabase, ROLE_TH, fmt, fmtTime } from '../lib/supabase'
 import { useAuth, can } from '../lib/auth'
 import { useLive } from '../lib/useLive'
 import { loadOsmLayers } from '../lib/osm'
+import { RefImport } from '../components/RefImport'
 
 const FACILITY_TYPES = ['สสจ.', 'สสอ.', 'รพ.', 'รพ.สต.', 'ศสช.', 'เอกชน', 'อปท.', 'อื่น ๆ']
 
@@ -23,6 +24,7 @@ export default function Admin() {
     ['audit', '📝 บันทึกการแก้ไข', admin],
   ].filter((s) => s[2])
   const [tab, setTab] = useState('overview')
+  const [refKey, setRefKey] = useState(0)
   const pending = usePending(admin)
 
   return (
@@ -39,13 +41,15 @@ export default function Admin() {
         {tab === 'overview' && <Overview admin={admin} pending={pending} go={setTab} />}
         {tab === 'users' && <Users />}
         {tab === 'eoc' && <Eoc />}
-        {tab === 'facilities' && <Block title="หน่วยบริการ" note="หน่วยบริการที่ผู้ใช้เลือกตอนสมัคร และใช้เป็นรหัสหน่วยบริการในไฟล์ Excel ทะเบียน · ใส่พิกัดเพื่อให้ขึ้นบนแผนที่">
-          <Crud table="facilities" pk="id" order="id" cols={[
-            ['id', 'รหัส', 'text', true], ['name', 'ชื่อ', 'text'], ['type', 'ประเภท', FACILITY_TYPES], ['tambon_code', 'ตำบล', 'tambon'],
+        {tab === 'facilities' && <Block title="หน่วยบริการ" note="รหัสตามระบบรหัสหน่วยงานบริการสุขภาพ กระทรวงสาธารณสุข (hcode.moph.go.th) — ใช้รหัส 5 หลักในไฟล์ Excel ทะเบียน · ใส่พิกัดเพื่อให้ขึ้นบนแผนที่ (ตอนนี้มีพิกัดเฉพาะ รพ.นาโยง จาก OpenStreetMap)">
+          <RefImport table="facilities" onDone={() => setRefKey((k) => k + 1)} />
+          <Crud key={`f${refKey}`} table="facilities" pk="id" order="id" cols={[
+            ['id', 'รหัส 5 หลัก', 'text', true], ['hcode9', 'รหัส 9 หลัก', 'text'], ['name', 'ชื่อ', 'text'], ['moo', 'หมู่', 'num'], ['type', 'ประเภท', FACILITY_TYPES], ['tambon_code', 'ตำบล', 'tambon'],
             ['lat', 'ละติจูด', 'num'], ['lng', 'ลองจิจูด', 'num'], ['phone', 'โทร', 'text']]} />
         </Block>}
         {tab === 'shelters' && <Block title="ศูนย์พักพิง" note="แผนปี 2569 อำเภอนาโยงมี 13 ศูนย์ ความจุรวม 5,210 คน · การเปิด-ปิดศูนย์และยอดผู้พักทำที่เมนู ศูนย์พักพิง">
-          <Crud table="shelters" pk="id" order="name" cols={[
+          <RefImport table="shelters" onDone={() => setRefKey((k) => k + 1)} />
+          <Crud key={`s${refKey}`} table="shelters" pk="id" order="name" cols={[
             ['name', 'ชื่อศูนย์', 'text'], ['tambon_code', 'ตำบล', 'tambon'], ['moo', 'หมู่', 'num'], ['capacity', 'ความจุ (คน)', 'num'],
             ['lat', 'ละติจูด', 'num'], ['lng', 'ลองจิจูด', 'num'], ['contact_name', 'ผู้ประสานงาน', 'text'], ['contact_phone', 'โทร', 'text']]} />
         </Block>}

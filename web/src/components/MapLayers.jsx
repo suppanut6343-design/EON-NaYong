@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import L from 'leaflet'
 import { GeoJSON, Marker, Tooltip, CircleMarker, Popup, useMap, useMapEvents } from 'react-leaflet'
 import { supabase, fmtTime } from '../lib/supabase'
+import { useStaticLayer, useEws } from '../lib/feeds'
 
 const layerCache = {}
 export function useMapLayer(name) {  // cached per page load; reload page after admin updates layers
@@ -165,10 +166,23 @@ export function useAir() {
 
 export function AirLayer() {
   const d = useAir()
+  const poly = useStaticLayer('nayong_tambon_poly')
   if (!d) return null
+  const byCode = Object.fromEntries((d.gistda?.tambons || []).map((t) => [t.code, t]))
+  const hasG = poly && Object.keys(byCode).length > 0
   return (
     <>
-      {(d.grid || []).map((g, i) => {
+      {/* GISTDA PM2.5 per sub-district (preferred); modelled grid only when GISTDA is unavailable */}
+      {hasG && (
+        <GeoJSON key={`pm-${d.gistda.time}`} data={poly}
+          style={(f) => { const t = byCode[f.properties.code]; const [c] = pmBand(t?.pm25); return { color: c, weight: 1.5, fillColor: c, fillOpacity: 0.35 } }}
+          onEachFeature={(f, layer) => {
+            const t = byCode[f.properties.code]; const [, l] = pmBand(t?.pm25)
+            layer.bindTooltip(`${f.properties.name}<br/><b>${t?.pm25?.toFixed(1) ?? '–'}</b>`, { permanent: true, direction: 'center', className: 'pm-tip' })
+            layer.bindPopup(`<b>ต.${f.properties.name}</b><br/>PM2.5 ตอนนี้ <b>${t?.pm25?.toFixed(1) ?? '–'}</b> µg/m³ · ${l}<br/>เฉลี่ย 24 ชม. ${t?.pm25_24h?.toFixed(1) ?? '–'} µg/m³<br/><small>GISTDA เช็คฝุ่น · ${fmtTime(t?.time)}</small>`)
+          }} />
+      )}
+      {!hasG && (d.grid || []).map((g, i) => {
         const [c, l] = pmBand(g.pm25)
         return (
           <CircleMarker key={`g${i}`} center={[g.lat, g.lng]} radius={16} pathOptions={{ color: c, weight: 1, fillColor: c, fillOpacity: 0.28 }}>
@@ -188,4 +202,34 @@ export function AirLayer() {
       })}
     </>
   )
+}
+
+// Landslide layers from the Department of Mineral Resources (gis.dmr.go.th), clipped to Na Yong
+const SUS = { 3: '#facc15', 4: '#f97316', 5: '#b91c1c' }
+export function LandslideLayer({ susceptibility = true, hazard = true }) {
+  const sus = useStaticLayer('landslide_susceptibility')
+  const haz = useStaticLayer('landslide_hazard_tambon')
+  return (
+    <>
+      {hazard && haz && <GeoJSON data={haz} style={{ color: '#7c2d12', weight: 2.5, dashArray: '8 5', fillColor: '#7c2d12', fillOpacity: 0.06 }}
+        onEachFeature={(f, l) => l.bindPopup(`<b>พื้นที่เสี่ยงดินถล่ม-น้ำป่า ต.${f.properties.tambon}</b><br/>${f.properties.risk}<br/><small>กรมทรัพยากรธรณี (สำรวจ ${f.properties.year})</small>`)} />}
+      {susceptibility && sus && <GeoJSON data={sus} style={(f) => ({ color: SUS[f.properties.level], weight: 0.5, fillColor: SUS[f.properties.level], fillOpacity: 0.45 })}
+        onEachFeature={(f, l) => l.bindPopup(`<b>ความอ่อนไหวต่อดินถล่ม: ${f.properties.name}</b><br/>${f.properties.desc}<br/><small>กรมทรัพยากรธรณี</small>`)} />}
+    </>
+  )
+}
+
+// DWR Early Warning System stations (rain / soil moisture / water level, every 15 minutes)
+export function EwsLayer() {
+  const e = useEws()
+  return (e?.stations || []).filter((s) => s.lat).map((s) => (
+    <Marker key={s.id} position={[s.lat, s.lng]} icon={L.divIcon({ className: '', html: `<span class="ews-pin">EWS ${s.rain_24h ?? '–'}</span>`, iconSize: null, iconAnchor: [24, 10] })}>
+      <Popup>
+        <b>สถานีเตือนภัย {s.name}</b> ({s.id})<br />ต.{s.tambon}<br />
+        ฝน 15 นาที {s.rain_15m ?? '–'} · 12 ชม. {s.rain_12h ?? '–'} · 24 ชม. <b>{s.rain_24h ?? '–'}</b> มม.<br />
+        ความชื้นในดิน {s.soil ?? '–'}% · ระดับน้ำ {s.water_level ?? '–'} ม. · อุณหภูมิ {s.temp ?? '–'}°<br />
+        <small>กรมทรัพยากรน้ำ (EWS) · {fmtTime(s.time)}</small>
+      </Popup>
+    </Marker>
+  ))
 }

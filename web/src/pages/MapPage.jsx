@@ -5,7 +5,7 @@ import { supabase, fmt, fmtTime, STATUS_TH } from '../lib/supabase'
 import { useLive } from '../lib/useLive'
 import { useAuth, can } from '../lib/auth'
 import { pin, dot, STATUS_COLOR, FACILITY_STYLE, facilityKey, rainColor } from '../lib/icons'
-import { WaterLayer, BoundaryLayer, AirLayer } from '../components/MapLayers'
+import { WaterLayer, BoundaryLayer, AirLayer, LandslideLayer, EwsLayer } from '../components/MapLayers'
 
 const CENTER = [7.56, 99.71]
 const ALERT = ['เฝ้าระวัง', 'วิกฤต']
@@ -21,6 +21,7 @@ const DEFAULT_ON = {
   red: true, yellow: true, 'สสจ.': false, 'สสอ.': true, 'รพ.': true, 'รพ.สต.': true, 'เอกชน': false, 'อื่น ๆ': false,
   people: true, gistda: true, peopleFlood: true, radar: true, water: true, rain: true, shelters: true,
   rivers: true, arrows: true, amphoe: true, tambon: true, air: false,
+  ews: true, slideHaz: true, slideSus: false,
 }
 
 function loadPrefs() {
@@ -84,10 +85,12 @@ export default function MapPage() {
   return (
     <div className="mapwrap">
       <MapContainer center={CENTER} zoom={11} className="bigmap" zoomControl preferCanvas>
-        <TileLayer key={base} url={BASES[base][1]} attribution={`${BASES[base][2]} · ขอบเขตการปกครอง © กรมการปกครอง/OpenGISData-Thailand (CC BY 4.0) · ลำน้ำ © OpenStreetMap`} />
+        <TileLayer key={base} url={BASES[base][1]} attribution={`${BASES[base][2]} · ขอบเขตการปกครอง © กรมการปกครอง/OpenGISData-Thailand (CC BY 4.0) · ลำน้ำ © OpenStreetMap · ดินถล่ม © กรมทรัพยากรธรณี`} />
         <BoundaryLayer amphoe={on.amphoe} tambon={on.tambon} />
         {on.rivers && <WaterLayer arrows={on.arrows} />}
+        {(on.slideSus || on.slideHaz) && <LandslideLayer susceptibility={on.slideSus} hazard={on.slideHaz} />}
         {on.air && <AirLayer />}
+        {on.ews && !risky && <EwsLayer />}
         {on.radar && <Radar />}
         {on.gistda && <TileLayer url={`${SB}/functions/v1/gistda-tiles/7days/{z}/{x}/{y}`} minZoom={5} opacity={0.85} zIndex={5} attribution="น้ำท่วม © GISTDA" />}
 
@@ -203,7 +206,10 @@ export default function MapPage() {
           <div className="grp">สถานีตรวจวัด (ThaiWater)</div>
           <label className="lyr"><input type="checkbox" checked={on.water} onChange={() => toggle('water')} />🌊 ระดับน้ำ <span className="muted small">({stations.filter((s) => s.kind === 'water').length})</span></label>
           <label className="lyr"><input type="checkbox" checked={on.rain} onChange={() => toggle('rain')} />🌧️ สถานีวัดฝน <span className="muted small">({stations.filter((s) => s.kind === 'rain').length})</span></label>
-          <label className="lyr"><input type="checkbox" checked={on.air} onChange={() => toggle('air')} />🌫️ คุณภาพอากาศ (PM2.5)</label>
+          <label className="lyr"><input type="checkbox" checked={on.air} onChange={() => toggle('air')} />🌫️ คุณภาพอากาศ PM2.5 รายตำบล (GISTDA)</label>
+          <label className="lyr"><input type="checkbox" checked={on.ews} onChange={() => toggle('ews')} /><span className="ews-pin" style={{ fontSize: 10 }}>EWS</span> สถานีเตือนภัยน้ำหลาก-ดินถล่ม (กรมทรัพยากรน้ำ)</label>
+          <label className="lyr"><input type="checkbox" checked={on.slideHaz} onChange={() => toggle('slideHaz')} /><span style={{ color: '#7c2d12', fontWeight: 600 }}>⛰️ ตำบลเสี่ยงดินถล่ม-น้ำป่า (กรมทรัพยากรธรณี)</span></label>
+          <label className="lyr"><input type="checkbox" checked={on.slideSus} onChange={() => toggle('slideSus')} /><span style={{ color: '#c2410c', fontWeight: 600 }}>▨ พื้นที่อ่อนไหวต่อดินถล่ม (ปานกลาง–สูงมาก)</span></label>
           <div className="legend-mini">
             <span><i style={{ background: '#0284c7' }} />ปกติ</span><span><i style={{ background: '#eab308' }} />เฝ้าระวัง</span>
             <span><i style={{ background: '#dc2626' }} />วิกฤต</span><span><i style={{ background: '#94a3b8' }} />ข้อมูลเก่า</span>

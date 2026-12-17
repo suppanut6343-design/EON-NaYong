@@ -1,4 +1,6 @@
 // Air quality near Na Yong for the map and summary page.
+// 0) GISTDA "เช็คฝุ่น" PM2.5 for each of the 6 Na Yong sub-districts (satellite + ground stations, hourly),
+//    plus the 24-hour history and the next hours' forecast at the district centre
 // 1) Air4Thai (Pollution Control Department) monitoring stations within RADIUS_KM
 // 2) Open-Meteo modelled PM2.5 / PM10 at the district centre (always available)
 // Public data, deployed with verify_jwt = false and cached 20 minutes.
@@ -51,6 +53,35 @@ async function openMeteo() {
   }
 }
 
+const GISTDA = 'https://pm25.gistda.or.th/rest'
+async function gistdaJson(path: string) {
+  const r = await fetch(`${GISTDA}/${path}`, { headers: { accept: 'application/json', 'user-agent': 'NaYong-EOC/1.0' }, signal: AbortSignal.timeout(15000) })
+  if (!r.ok) throw new Error(`GISTDA HTTP ${r.status}`)
+  const j = await r.json()
+  if (j?.status !== 200) throw new Error(`GISTDA ${j?.errMsg?.hint ?? j?.status}`)
+  return j.data
+}
+// GISTDA stamps Thai local time with a "Z" (e.g. 21:00 Thai = "…T21:00:00.000Z"); restore the real offset
+const thai = (t: unknown) => typeof t === 'string' ? t.replace(/(\.\d+)?Z$/, '+07:00') : null
+async function gistda() {
+  const [tb, loc, pred] = await Promise.all([
+    gistdaJson('getPm25byTambon?ap_idn=9208'),
+    gistdaJson(`getPm25byLocation?lat=${CENTER.lat}&lng=${CENTER.lng}`),
+    gistdaJson(`pred/getPm25byLocation?lat=${CENTER.lat}&lng=${CENTER.lng}`).catch(() => null),
+  ])
+  const tambons = (tb ?? []).map((t: any) => ({
+    code: String(t.tb_idn), name: t.tb_tn, pm25: num(t.pm25), pm25_24h: num(t.pm25Avg24hr), time: thai(t.dt),
+  })).sort((a: any, b: any) => a.code.localeCompare(b.code))
+  const amphoe = (loc?.pm25_amphoe ?? []).find((a: any) => String(a.ap_idn) === '9208')
+  return {
+    tambons,
+    amphoe: amphoe ? { pm25: num(amphoe.pm25), pm25_24h: num(amphoe.pm25Avg24hr), time: thai(amphoe.dt) } : null,
+    history: (loc?.graphHistory24hrs ?? []).map(([v, t]: [number, string]) => ({ t: thai(t), pm25: num(v) })),
+    forecast: (pred?.graphPredictByHrs ?? []).map(([v, t]: [number, string]) => ({ t: thai(t), pm25: num(v) })),
+    time: tambons[0]?.time ?? null,
+  }
+}
+
 // modelled PM2.5 on a 4 x 4 grid over the district, for the map layer
 async function grid() {
   const lats: number[] = [], lngs: number[] = []
@@ -65,8 +96,10 @@ async function grid() {
 }
 
 Deno.serve(async () => {
-  const [st, model, g] = await Promise.allSettled([air4thai(), openMeteo(), grid()])
+  const [st, model, g, gd] = await Promise.allSettled([air4thai(), openMeteo(), grid(), gistda()])
   return new Response(JSON.stringify({
+    gistda: gd.status === 'fulfilled' ? gd.value : null,
+    gistda_error: gd.status === 'rejected' ? String(gd.reason?.message ?? gd.reason) : null,
     stations: st.status === 'fulfilled' ? st.value : [],
     stations_error: st.status === 'rejected' ? String(st.reason?.message ?? st.reason) : null,
     model: model.status === 'fulfilled' ? model.value : null,

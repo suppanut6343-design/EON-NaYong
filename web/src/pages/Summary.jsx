@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase, fmt, fmtTime, STATUS_TH } from '../lib/supabase'
 import { useLive } from '../lib/useLive'
-import { useAir, pmBand } from '../components/MapLayers'
+import { WarningBanner, TmdForecast, EwsCard, AirCard } from '../components/LiveCards'
 
 // approximate centre of Na Yong district, used only for the weather forecast
 const NAYONG = { lat: 7.56, lng: 99.71 }
@@ -42,6 +42,8 @@ export default function Summary() {
           {d.by_tambon.map((t) => <option key={t.code} value={t.code}>ต.{t.name}</option>)}
         </select>
       </div>
+
+      <WarningBanner />
 
       <section className="grid g4">
         <div className="card kpi blue">
@@ -120,10 +122,15 @@ export default function Summary() {
       <section className="grid g2" style={{ marginTop: 14 }}>
         <Stations stations={d.stations} />
         <div className="grid">
+          <EwsCard />
           <Forecast />
-          <Air />
           <Ingest ing={d.ingest} />
         </div>
+      </section>
+
+      <section className="grid g2" style={{ marginTop: 14 }}>
+        <TmdForecast />
+        <AirCard />
       </section>
 
       <section className="grid g2" style={{ marginTop: 14 }}>
@@ -169,7 +176,7 @@ function Forecast() {
   }, [])
   return (
     <div className="card">
-      <h2>พยากรณ์อากาศ 3 วัน (อ.นาโยง)</h2>
+      <h2>ปริมาณฝนคาดการณ์ 3 วัน (จุด อ.นาโยง)</h2>
       {err && <p className="muted small">โหลดพยากรณ์ไม่ได้</p>}
       {!f && !err && <p className="muted small">กำลังโหลด…</p>}
       {f?.daily && (
@@ -214,33 +221,6 @@ function Ingest({ ing }) {
                 <span className={`tag ${ing.people_in_flood ? 'st-unable' : ''}`}>กลุ่มเปราะบางในพื้นที่น้ำท่วมจริง {fmt(ing.people_in_flood)} คน</span>
       </div>
       <p className="small muted">ที่มา: <a href="https://www.thaiwater.net/" target="_blank" rel="noreferrer">คลังข้อมูลน้ำแห่งชาติ (ThaiWater)</a> · <a href="https://www.gistda.or.th/" target="_blank" rel="noreferrer">GISTDA</a></p>
-    </div>
-  )
-}
-
-function Air() {
-  const a = useAir()
-  const m = a?.model
-  const [c, l] = pmBand(m?.pm25)
-  const st = a?.stations?.[0]
-  return (
-    <div className="card">
-      <h2>คุณภาพอากาศ (PM2.5)</h2>
-      {!a && <p className="muted small">กำลังโหลด…</p>}
-      {m && (
-        <div className="row">
-          <div style={{ background: c, color: '#fff', borderRadius: 12, padding: '8px 14px', textAlign: 'center', minWidth: 90 }}>
-            <div style={{ fontSize: 26, fontWeight: 700 }}>{m.pm25}</div><div className="small">µg/m³</div>
-          </div>
-          <div className="small">
-            <b>{l}</b> (เกณฑ์ PM2.5 กรมควบคุมมลพิษ)<br />
-            PM10 {m.pm10 ?? '–'} µg/m³ · ค่าจากแบบจำลองที่ อ.นาโยง<br />
-            สูงสุดใน 24 ชม. ข้างหน้า {Math.max(...(m.hourly || []).filter((h) => h.t >= new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 13)).slice(0, 24).map((h) => h.pm25 ?? 0))} µg/m³
-          </div>
-        </div>
-      )}
-      {st && <p className="small">สถานีตรวจวัดใกล้สุด: {st.name} ({st.km} กม.) PM2.5 {st.pm25 ?? '–'}</p>}
-      <p className="small muted">ที่มา: Open-Meteo (CAMS){a?.stations?.length ? ', Air4Thai' : ''} · {fmtTime(m?.time)} · ดูบนแผนที่ได้ที่ชั้น "คุณภาพอากาศ"</p>
     </div>
   )
 }
